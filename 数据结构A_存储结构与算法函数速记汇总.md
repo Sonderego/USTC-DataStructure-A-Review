@@ -2,7 +2,8 @@
 
 > **唯一基准**：严蔚敏、吴伟民《数据结构（C语言版·第2版）》（清华大学出版社）  
 > **覆盖范围**：严格限定在期末考试范围内——**第 1、2、3、4、5（仅 5.4–5.5）、6、7、9 章**。  
-> **已排除内容**：2.4、3.3、3.5、4.3、4.4.2、5.1–5.3、5.6–5.7、6.4、6.7–6.9、二叉树线索化算法（算法 6.9–6.10）、7.4.2、7.4.4、7.6.3、7.7、9.1.3、9.2.3、B+ 树、9.2.5、9.2.6、9.4，以及第 8、10、11、12 章。  
+> **已排除内容**：2.4、3.3、3.5、4.3、4.4.2、5.1–5.3、5.6–5.7、6.5.2（哈夫曼编码和译码）、6.8–6.9、二叉树线索化算法（算法 6.9–6.10）、7.4.2、7.4.4、7.6.3、7.7、9.1.3、9.2.3、B+ 树、9.2.5、9.2.6、9.4，以及第 8、10、11、12 章。  
+> **跨节依赖补录**：`6.4 堆和优先队列`（被 `MakeHFTree`、`Prim`、`Kruskal`、`Dijkstra` 直接调用）与 `6.7 并查集`（被 `Kruskal` 判环直接调用）虽不单独命题，但已在第 6 章中以**【跨节依赖】**专节完整收录其存储定义与函数原型。  
 > **使用说明**：考试写算法题可直接调用本汇总中给出的**类型名、结构体字段名与算法函数签名**；所有定义均已逐页核对第 2 版教材原文（附页码与算法号，便于考前速记与复查）。
 
 ---
@@ -409,9 +410,10 @@ typedef struct GLNode2 {
 
 ---
 
-# 6. 树和二叉树 `[P.134–P.170]`
+# 6. 树和二叉树 `[P.134–P.175]`
 
-> ❌ 已排除：`6.4 堆和优先队列`、`6.7 并查集`、`6.8 回溯法`、`6.9 树的计数`，以及**二叉树线索化算法（算法 6.9 `InOrderThreading`、算法 6.10 `InThreading`）**。
+> ❌ 已排除：`6.5.2 赫夫曼编码和译码（算法 6.16 GenHFCodes）`、`6.8 回溯法`、`6.9 树的计数`，以及**二叉树线索化算法（算法 6.9 `InOrderThreading`、算法 6.10 `InThreading`）**。  
+> 💡 **跨节依赖收录**：`6.4 堆和优先队列`（供 `MakeHFTree`/`Prim`/`Kruskal`/`Dijkstra` 调用）与 `6.7 并查集`（供 `Kruskal` 判环调用）见本节 6.4 与 6.7。
 
 ## 6.1 抽象数据类型 `ADT BinaryTree` `[P.137–P.138]`
 
@@ -478,7 +480,41 @@ Status InOrderTrav_Thr(BiThrTree T, Status (*Visit)(TElemType e));
 // 算法 6.8 [P.151]：中序遍历带头节点 T 的中序线索二叉树（T->lchild 指根，T->rchild 指中序末节点）
 ```
 
-## 6.4 哈夫曼树与哈夫曼编码 `[P.160–P.162]`
+## 6.4 【跨节依赖】堆与优先队列 `Heap` `[P.152–P.157]`
+
+> **💡 跨节调用关系**：`§6.4` 虽不单独命题，但其小顶堆接口被必考算法 **`MakeHFTree`（P.160）、`MiniSpanTree_PRIM`（P.205–206）、`MakeEdgeHeap`/`Kruskal`（P.207–208）、`ShortestPath_DIJ`（P.214）** 直接调用。
+
+```c
+// ===== 优先队列抽象接口 [P.152] =====
+Status    Insert(PriorityQueue PQ, PQElemType e);      // 按优先级插入优先队列，满则扩容
+PQElemType DelTop(PriorityQueue PQ);                   // 删除并返回最高优先级元素，空返 nullE
+
+// ===== 堆的顺序存储表示（完全二叉树，0 号单元空闲，有效元素 elem[1..len]）[P.153–P.154] =====
+typedef struct {
+    KeyType   key;                                     // 关键字域
+    OtherType other;                                   // 其他数据域（视具体应用定制）
+} ElemType;
+typedef SqList Heap;                                   // 堆指针类型（直接复用顺序表指针类型 SqList）
+
+// ===== 优先级比较函数与函数指针约定 [P.154, P.160, P.205, P.214] =====
+int    greatPrior(ElemType x, ElemType y);             // [P.154] 大顶堆优先函数：return x.key >= y.key;
+int    lessPrior(ElemType x, ElemType y);              // [P.154] 小顶堆优先函数：return x.key <= y.key;
+Status (*Prior)(ElemType, ElemType);                   // [P.160] 全局优先判定函数指针（如 Prior = MinNodePrior）
+
+// ===== 堆核心基本操作原型与算法 [P.154–P.156, P.206, P.214] =====
+Heap     InitHeap(int size);                           // [P.154] 初建并返回容量为 size 的空堆
+Heap     MakeHeap(SqList L);                           // 算法 6.14 [P.156]：由顺序表 L 自底向上 O(n) 建堆（Kruskal 中作 ReformHeap）
+Heap     FreeHeap(Heap H);                             // [P.154] 回收堆 H，返回 NULL
+Status   swapElem(Heap H, int i, int j);               // [P.154] 交换堆中第 i、j 位置元素（Prim/Dijkstra 中同步更新 hpos[]）
+void     SiftDown(Heap H, int pos);                    // 算法 6.11 [P.155]：对 pos 向下筛选，O(log n)
+void     SiftUp(Heap H, int pos);                      // [P.155, P.206, P.214] 向上调整（Prim/DIJ 减权后调用），O(log n)
+Status   Insert(Heap H, ElemType e);                   // 算法 6.12 [P.155–156]：尾插并上浮调整，O(log n)
+ElemType SeeTop(Heap H);                               // [P.154] 取堆顶元素 elem[1]（不删除），O(1)
+ElemType DelTop(Heap H);                               // 算法 6.13 [P.156]：删并返回堆顶（尾替顶 + SiftDown），空返 errE，O(log n)
+ElemType Delete(Heap H, int pos);                      // [P.154] 删除并返回 pos 位置元素
+```
+
+## 6.5 哈夫曼树（最优二叉树，不含 6.5.2 编/译码）`[P.157–P.160]`
 
 ```c
 // ===== 哈夫曼树动态链式存储表示（教材第 2 版采用 HFTNode + 小顶堆）[P.160] =====
@@ -488,17 +524,17 @@ typedef struct HFTNode {
     struct HFTNode *lchild, *rchild;         // 左右孩子指针（注：书 P.160 结构体误印作 *right，算法正文用 rchild）
 } HFTNode, *HFTree;                          // 节点类型、哈夫曼树指针类型
 
-// ===== 哈夫曼树构造与编码生成算法 [P.160–P.162] =====
-HFTNode *MakeHFTree(char data[], int weight[], int n);                 // 算法 6.15 [P.160]：构造并返回哈夫曼树根指针
-void     GenHFCodes(HFTNode *x, char *cd, int cdlen, char *HC[]);      // 算法 6.16 [P.161–162]：先序遍历生成各叶字符编码表 HC
+// ===== 哈夫曼树构造小顶堆回调与主函数（算法 6.16 GenHFCodes 不考）[P.160] =====
+Status   MinNodePrior(HFTNode *l, HFTNode *r);         // [P.160] 小顶堆优先函数：return l->weight <= r->weight ? TRUE : FALSE;
+HFTNode *MakeHFTree(char data[], int weight[], int n); // 算法 6.15 [P.160]：借小顶堆 InitHeap/Insert/DelTop 构造哈夫曼树
 ```
 
-> **💡 传统静态三叉数组对照（课件常用）**：若题面明确给定静态数组 `HT[1..2n-1]`，结点结构为 `typedef struct { unsigned int weight; unsigned int parent, lchild, rchild; } HTNode, *HuffmanTree; typedef char **HuffmanCode;`。
+> **💡 传统静态三叉数组对照（课件常用）**：若题面明确给定静态数组 `HT[1..2n-1]`，结点结构为 `typedef struct { unsigned int weight; unsigned int parent, lchild, rchild; } HTNode, *HuffmanTree;`。
 
-## 6.5 树的三种存储结构与基本操作 `[P.164–P.167]`
+## 6.6 树的三种存储结构与基本操作 `[P.164–P.167]`
 
 ```c
-// ===== 1. 双亲表示法 [P.164–P.165] =====
+// ===== 1. 双亲表示法（同时作为 6.7 并查集 UFSet 的底层结构）[P.164–P.165] =====
 typedef struct PTNode {
     TElemType data;                          // 数据元素
     int       parent;                        // 双亲下标位置（根为 -1）
@@ -531,8 +567,31 @@ typedef struct CSNode {
 } CSNode, *CSTree;                           // 节点类型、孩子-兄弟链表指针类型
 
 // ===== 孩子-兄弟树核心算法 [P.167] =====
-CSTree MakeTree(TElemType e, int n, ...);          // 算法 6.17 [P.167]：组建根为 e 且含 n 棵子树的树
+CSTree MakeTree(TElemType e, int n, ...);          // 算法 6.17 [P.167]：组建根为 e 含 n 子树的树（用 <stdarg.h> va_list）
 Status InsertChild(CSTree T, int i, CSTree c);     // 算法 6.18 [P.167]：将非空树 c 插入为 T 的第 i 棵子树
+```
+
+## 6.7 【跨节依赖】并查集 `UFSet` `[P.171–P.175]`
+
+> **💡 跨节调用关系**：`§6.7` 虽不单独命题，但在 **Kruskal 最小生成树（算法 7.10，P.208）**中被直接调用，用于快速判别加入边 `(v, w)` 是否形成回路。
+
+```c
+// ===== ADT UFSet 基本操作 [P.171] =====
+Initial(n, x1, x2, ..., xn);     // 构造含 n 个单元素子集的集合 S
+Find(S, x);                      // 确定成员 x 所属子集的根
+Union(S, i, j);                  // 归并两个互不相交子集 Si 和 Sj
+
+// ===== 并查集存储表示（直接复用树的双亲表 PTree；有效下标 1..n，根的 parent < 0）[P.172] =====
+typedef PTree UFSet;             // 并查集指针类型（根结点 parent 初值 -1；加权合并时存负的元素个数）
+
+// ===== 并查集初始化、查找与合并算法 [P.172–P.175, P.208] =====
+UFSet  InitUFSet(char ds[], int n);        // 算法 6.19 [P.172]：初始化 n 个单元素子集（parent 置 -1）
+UFSet  InitUFSet_ALG(AdjList vexs, int n); // [P.208] Kruskal 专用：按邻接表顶点数组初始化并查集
+UFSet  FreeUFSet(UFSet S);                 // [P.208] 回收并查集空间
+int    Find(UFSet S, int i);               // 算法 6.20 [P.172]：顺 parent 找 i 所在子集的根（非法返 0）
+Status Union(UFSet S, int i, int j);       // 算法 6.21 [P.173]：同根返 FALSE（有环），否则合并返 TRUE
+Status Union_wt(UFSet S, int i, int j);    // 算法 6.22 [P.174]：加权合并（小树并入大树），树深 <= floor(log2 n) + 1
+int    Find_pc(UFSet S, int i);            // 算法 6.23 [P.175]：路径压缩查找根，配 Union_wt 总时间 O(n·α(n))
 ```
 
 ---
@@ -671,27 +730,29 @@ void BFSTrav(Graph G, Status (*Visit)(int v));                    // 算法 7.6 
 CSTree DFSTree(Graph G, int v, CSTree T);                         // 算法 7.7 [P.199]：从 v 建立以 T 为根的 DFS 生成树
 CSTree DFSForest(Graph G);                                        // 算法 7.7 [P.199]：建立无向图 DFS 生成森林（孩子-兄弟链表）
 
-// ===== 7.4.3 最小生成树（Prim & Kruskal）[P.205–P.208] =====
+// ===== 7.4.3 最小生成树（Prim & Kruskal，均依赖 6.4 小顶堆 / 6.7 并查集）[P.205–P.208] =====
 typedef struct {
     VexType adjIdx;                          // 当前最小权值边的邻接点序号
     VRType  lowcost;                         // 当前最小权值
 } CloseInfo;
 // CloseInfo closedge[MAX_VEX_NUM]; int hpos[MAX_VEX_NUM];
+// 内部调用辅助：InitMGraph(V, n, UDN)、InitHeap/Insert/DelTop/SiftUp(H, hpos[j])/FreeHeap
 MGraph  MiniSpanTree_PRIM(MGraph G, VexType u);                   // 算法 7.9 [P.205–206]：Prim 算法（小顶堆辅助）
 
 typedef struct {
     int        v, w;                         // 边两端点序号
     WeightType weight;                       // 边权值
 } RcdType, HElemType;
+// 内部调用辅助：InitALG(n, UDN)、InsertArc_AL(T, v, w, weight)、ReformHeap(edges, e)、InitUFSet_ALG/Union/FreeUFSet
 Heap    MakeEdgeHeap(ALGraph G);                                  // 算法 7.10 [P.207–208]：由无向网边集构造小顶堆
 ALGraph Kruskal(ALGraph G);                                       // 算法 7.10 [P.208]：Kruskal 算法（小顶堆 + 并查集）
 
-// ===== 7.5 最短路径（Dijkstra & Floyd）[P.213–P.216] =====
+// ===== 7.5 最短路径（Dijkstra & Floyd；Dijkstra 依赖 6.4 小顶堆）[P.213–P.216] =====
 typedef struct {
     int prev;                                // 当前最短路径上的前驱顶点位序
     int lowcost;                             // 当前最短路径长度
 } DistInfo;
-// DistInfo Dist[MAX_VEX_NUM];
+// DistInfo Dist[MAX_VEX_NUM]; int hpos[MAX_VEX_NUM]; // 内部调用 InitHeap/Insert/DelTop/SiftUp(H, hpos[j])/FreeHeap
 void OutputPath(ALGraph G, DistInfo *Dist, int k);                // 算法 7.12 [P.214]：沿 prev 递归正向输出源点到 k 的路径
 void ShortestPath_DIJ(ALGraph G, int i);                          // 算法 7.12 [P.214]：Dijkstra 单源最短路径（结果存全局 Dist）
 void ShortestPath_FLOYD(MGraph G, PathMatrix P[], DistancMatrix D); // 算法 7.13 [P.216]：Floyd 多源最短路径
@@ -882,7 +943,7 @@ int    hashUi(int i, int size, char *key);     // [P.325] 伪随机系数序列�
 
 ---
 
-## 考前 3 分钟速背总表：全书 22 个核心存储类型与关键字段
+## 考前 3 分钟速背总表：全书 24 个核心存储类型与关键字段
 
 | 章节 | 结构名称 | 第 2 版句柄类型 | 核心字段速记（考试直接用！） | 页码 |
 | :---: | :--- | :--- | :--- | :---: |
@@ -900,8 +961,10 @@ int    hashUi(int i, int size, char *key);     // [P.325] 伪随机系数序列�
 | **Ch.5** | 广义表（扩展线性） | `GLNode2, *GList2` | `tag`, `union { atom; hp; }`, `tp` | P.124 |
 | **Ch.6** | 二叉树（顺 / 链） | `SqBiTree` / `BiTNode, *BiTree` | 顺序复用 `SqList`；链式：`data`, `lchild`, `rchild` | P.141–142 |
 | **Ch.6** | 线索二叉树 | `BiThrNode, *BiThrTree` | `data`, `lchild`, `rchild`, `LTag`, `RTag` (`Link/Thread`) | P.150 |
-| **Ch.6** | 哈夫曼树 | `HFTNode, *HFTree` | `weight`, `data`, `lchild`, `rchild` | P.160 |
+| **Ch.6** | 【依赖】堆与优先队列 | `Heap` (`SqList`) | `elem[1..len]`（`0` 空闲）+ `Prior(x,y)`（供 HFTree/Prim/Kruskal/DIJ） | P.153 |
+| **Ch.6** | 哈夫曼树 | `HFTNode, *HFTree` | `weight`, `data`, `lchild`, `rchild`（不含 6.5.2 编/译码） | P.160 |
 | **Ch.6** | 树（双亲/孩子/孩兄） | `*PTree` / `*CTree` / `*CSTree` | `PTNode(data,parent)` / `CTBox(data,firstChild)` / `CSNode(data,firstChild,nextSib)` | P.164–166 |
+| **Ch.6** | 【依赖】并查集 | `UFSet` (`PTree`) | `nodes[1..n](data, parent)`（根 `parent<0` 存 `-集大小`，供 Kruskal） | P.172 |
 | **Ch.7** | 图（邻接矩阵） | `*MGraph` | `vexs`, `arcs` (`adj, info`), `n`, `a`, `kind`, `visited`, `curs` | P.186–187 |
 | **Ch.7** | 图（邻接表） | `*ALGraph` | `vexs[i](data, firstarc)` → `ArcNode(adjvex, nextarc, weight, info)`; `n`, `a`, `visited`, `curs` | P.189–190 |
 | **Ch.7** | 图（十字链表/多重表） | `*OLGraph` / `AMLGraph` | `ArcBox(tailvex,headvex,hlink,tlink)` / `EBox(mark,ivex,jvex,ilink,jlink)` | P.192–195 |
